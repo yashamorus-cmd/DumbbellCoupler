@@ -6,7 +6,7 @@
 Запуск:  blender -b -P coupler.py
 Результат: coupler.stl, coupler.blend, preview.png, preview_section.png поруч зі скриптом.
 
-Тестове кільце (та сама різьба наскрізь, висота 12 мм) — щоб перевірити зазор:
+Тестове кільце (та сама різьба наскрізь, висота TEST_LEN = 20 мм) — щоб перевірити зазор:
          blender -b -P coupler.py -- test
 Результат: coupler_test.stl, coupler_test.blend, preview_test.png, preview_test_section.png.
 Усі розміри в міліметрах — міняй параметри нижче.
@@ -49,6 +49,7 @@ CAM_K = 0.8 if TEST else 1.0   # тестове кільце мале — кам
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version = 0   # без резервних *.blend1
 
 AX = (0, math.pi / 2, 0)   # циліндр уздовж X
 
@@ -237,10 +238,18 @@ NONMANIFOLD = sum(1 for e in _bm.edges if not e.is_manifold)
 _bm.free()
 
 # ---------- експорт ----------
+# STL — вертикально, готовий до слайсера: вісь різьби вздовж Z, торець стоїть на столі (z = 0).
+# Друкувати саме так і БЕЗ підтримок: з внутрішньої різьби їх не вийняти.
+from mathutils import Matrix
+stand = body.copy()
+stand.data = body.data.copy()
+bpy.context.collection.objects.link(stand)
+stand.data.transform(Matrix.Translation((0, 0, L / 2)) @ Matrix.Rotation(-math.pi / 2, 4, "Y"))
 bpy.ops.object.select_all(action="DESELECT")
-body.select_set(True)
+stand.select_set(True)
 bpy.ops.wm.stl_export(filepath=os.path.join(HERE, f"coupler{SUF}.stl"),
                       export_selected_objects=True, global_scale=1.0)
+bpy.data.objects.remove(stand)
 
 # ---------- превʼю ----------
 scene = bpy.context.scene
